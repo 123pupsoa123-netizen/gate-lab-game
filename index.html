@@ -1,0 +1,100 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Gate Lab</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0a0e14;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif}
+#c{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,calc(100vh*640/384));height:min(100vh,calc(100vw*384/640));background:#121a26}
+.b{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.28);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center}
+.b:active{background:rgba(255,255,255,.34)}
+#l{left:max(16px,env(safe-area-inset-left))}#r{left:calc(max(16px,env(safe-area-inset-left)) + 80px)}
+#j{right:max(16px,env(safe-area-inset-right))}#p{right:calc(max(16px,env(safe-area-inset-right)) + 80px);font-size:30px}
+#m{position:absolute;top:max(8px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#cfe3ff;font-size:14px;pointer-events:none;text-shadow:0 1px 3px #000}
+</style></head><body>
+<canvas id="c" width="640" height="384"></canvas>
+<div id="m"></div>
+<div class="b" id="l" data-k="l">◀</div><div class="b" id="r" data-k="r">▶</div>
+<div class="b" id="p">🔵</div><div class="b" id="j" data-k="j">⤒</div>
+<script>
+const T=32,W=20,H=12,cv=document.getElementById('c'),X=cv.getContext('2d'),M=document.getElementById('m'),PB=document.getElementById('p');
+const LV=[
+{t:'Камера 1: тапни по стене — появится портал. Пройди сквозь пару.',m:[
+'MMMMMMMMMMMMMMMMMMMM','M..................M','M..................M','M..................M',
+'M.........#........M','M.........#........M','M.........#........M','M.........#........M',
+'M.........#........M','M.P.......#......E.M','M#########M########M','MMMMMMMMMMMMMMMMMMMM']},
+{t:'Камера 2: портал на полу и портал на уступе подбросят вверх.',m:[
+'MMMMMMMMMMMMMMMMMMMM','M..................M','M..................M','M..............E...M',
+'M.............#####M','M..................M','M..................M','M..................M',
+'M..................M','M.P................M','M##################M','MMMMMMMMMMMMMMMMMMMM']},
+{t:'Камера 3: шипы внизу. Серые панели (тёмные) портал не принимают.',m:[
+'MMMMMMMMMMMMMMMMMMMM','M..................M','M..................M','M..................M',
+'M..................M','M..................M','M..................M','M..................M',
+'M..................M','M.P..............E.M','M#####^^^^^^^######M','MMMMMMMMMMMMMMMMMMMM']}];
+let L=0,map,pl,por,cur='b',won=0,fl=0;const K={l:0,r:0,j:0};
+function load(){if(L>=LV.length){won=1;M.textContent='Все камеры пройдены! Начинаем заново…';setTimeout(()=>{won=0;L=0;load()},4000);return}
+ map=LV[L].m.map(r=>r.split(''));por={b:null,o:null};cur='b';PB.textContent='🔵';M.textContent=LV[L].t;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(map[y][x]=='P'){pl={x:x*T+8,y:y*T+6,w:16,h:26,vy:0,o:0,bx:0,f:1};map[y][x]='.'}}
+const tile=(x,y)=>(x<0||y<0||x>=W||y>=H)?'M':map[y][x];
+const pp=(x,y)=>por.b&&por.o&&((por.b.x==x&&por.b.y==y)||(por.o.x==x&&por.o.y==y));
+const solid=(x,y)=>{const c=tile(x,y);return(c=='#'||c=='M')&&!pp(x,y)};
+function scan(a,b,w,h,f){for(let ty=Math.floor(b/T);ty<=Math.floor((b+h-.01)/T);ty++)for(let tx=Math.floor(a/T);tx<=Math.floor((a+w-.01)/T);tx++)if(f(tx,ty))return 1;return 0}
+const hit=(a,b,w,h)=>scan(a,b,w,h,solid);
+const touch=ch=>scan(pl.x+3,pl.y+3,pl.w-6,pl.h-6,(x,y)=>tile(x,y)==ch);
+function mv(dx,dy){const s=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))));
+ for(let i=0;i<s;i++){const sx=dx/s,sy=dy/s;pl.x+=sx;pl.y+=sy;
+  if(hit(pl.x,pl.y,pl.w,pl.h)){pl.x-=sx;pl.y-=sy;if(dy){if(dy>0)pl.o=1;pl.vy=0}else pl.bx=0;return}}}
+function unstuck(){if(!hit(pl.x,pl.y,pl.w,pl.h))return;
+ for(let r=1;r<90;r++)for(const[a,b]of[[0,-r],[0,r],[r,0],[-r,0]])if(!hit(pl.x+a,pl.y+b,pl.w,pl.h)){pl.x+=a;pl.y+=b;return}}
+function step(){if(won)return;unstuck();
+ const ax=K.r-K.l;if(ax)pl.f=ax;
+ pl.bx*=pl.o?.7:.97;if(Math.abs(pl.bx)<.05)pl.bx=0;
+ const vx=ax*2.6+pl.bx;
+ if(K.j&&pl.o)pl.vy=-9;
+ pl.vy=Math.min(pl.vy+.5,14);pl.o=0;
+ mv(vx,0);mv(0,pl.vy);
+ if(por.b&&por.o){const tx=Math.floor((pl.x+pl.w/2)/T),ty=Math.floor((pl.y+pl.h/2)/T);
+  for(const[a,b]of[[por.b,por.o],[por.o,por.b]])if(a.x==tx&&a.y==ty){
+   const sp=Math.min(Math.max(Math.hypot(vx,pl.vy),7),13);
+   pl.x=(b.x+b.nx)*T+T/2-pl.w/2;pl.y=(b.y+b.ny)*T+T/2-pl.h/2;
+   pl.vy=b.ny*sp;pl.bx=b.nx*sp*.7;break}}
+ if(touch('^')||pl.y>H*T)load();else if(touch('E')){L++;load()}}
+function fire(mx,my,c){if(won)return;
+ const sx=pl.x+pl.w/2,sy=pl.y+pl.h/2;let dx=mx-sx,dy=my-sy;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
+ let pt=[Math.floor(sx/T),Math.floor(sy/T)];
+ for(let i=1;i<900;i++){const tx=Math.floor((sx+dx*i)/T),ty=Math.floor((sy+dy*i)/T);
+  if(tx==pt[0]&&ty==pt[1])continue;
+  const t=tile(tx,ty);
+  if(t=='#'||t=='M'){
+   if(t=='M'){fl=12;return}
+   let n=null;
+   for(const q of[[pt[0]-tx,0],[0,pt[1]-ty]])if((q[0]||q[1])&&!'#M'.includes(tile(tx+q[0],ty+q[1]))){n=q;break}
+   const o=c=='b'?'o':'b';
+   if(!n||(por[o]&&por[o].x==tx&&por[o].y==ty)){fl=12;return}
+   por[c]={x:tx,y:ty,nx:n[0],ny:n[1]};cur=o;PB.textContent=o=='b'?'🔵':'🟠';return}
+  pt=[tx,ty]}}
+function draw(){X.fillStyle='#121a26';X.fillRect(0,0,640,384);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=map[y][x],px=x*T,py=y*T;
+  if(c=='#'||c=='M'){
+   if(pp(x,y)){X.fillStyle='#04060a';X.fillRect(px,py,T,T);continue}
+   X.fillStyle=c=='#'?'#5f7fa3':'#2a303b';X.fillRect(px,py,T,T);
+   X.strokeStyle=c=='#'?'#7f9fc2':'#1a1f28';X.lineWidth=1;X.strokeRect(px+.5,py+.5,T-1,T-1);
+   if(c=='M'){X.beginPath();X.moveTo(px+6,py+6);X.lineTo(px+T-6,py+T-6);X.moveTo(px+T-6,py+6);X.lineTo(px+6,py+T-6);X.stroke()}}
+  else if(c=='^'){X.fillStyle='#e04b4b';for(let k=0;k<2;k++){X.beginPath();X.moveTo(px+k*16,py+T);X.lineTo(px+k*16+8,py+T-18);X.lineTo(px+k*16+16,py+T);X.fill()}}
+  else if(c=='E'){X.fillStyle='#2fd37a';X.shadowColor='#2fd37a';X.shadowBlur=14;X.fillRect(px+6,py+2,T-12,T-2);X.shadowBlur=0;X.fillStyle='#0b3b22';X.fillRect(px+12,py+10,8,22)}}
+ for(const k of['b','o']){const p=por[k];if(!p)continue;X.fillStyle=k=='b'?'#2f9bff':'#ff8a1f';X.shadowColor=X.fillStyle;X.shadowBlur=14;
+  const px=p.x*T,py=p.y*T;
+  if(p.nx)X.fillRect(p.nx>0?px+T-6:px,py,6,T);else X.fillRect(px,p.ny>0?py+T-6:py,T,6);X.shadowBlur=0}
+ X.fillStyle='#eef2f8';X.fillRect(pl.x,pl.y,pl.w,pl.h);X.fillStyle='#121a26';X.fillRect(pl.x+(pl.f>0?9:3),pl.y+6,4,4);
+ X.fillStyle=cur=='b'?'#2f9bff':'#ff8a1f';X.fillRect(pl.x+2,pl.y+pl.h-6,pl.w-4,4);
+ if(fl>0){X.fillStyle='rgba(255,70,70,'+fl/24+')';X.fillRect(0,0,640,384);fl--}}
+let last=0,acc=0;function loop(t){acc+=Math.min(50,t-last);last=t;while(acc>=16.67){step();acc-=16.67}draw();requestAnimationFrame(loop)}
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();K[k]=1;try{b.setPointerCapture(e.pointerId)}catch(_){}});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,()=>K[k]=0))});
+PB.addEventListener('pointerdown',e=>{e.preventDefault();cur=cur=='b'?'o':'b';PB.textContent=cur=='b'?'🔵':'🟠'});
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();fire((e.clientX-r.left)*640/r.width,(e.clientY-r.top)*384/r.height,e.button==2?'o':cur)});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+const KM={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'j',w:'j',' ':'j'};
+addEventListener('keydown',e=>{if(KM[e.key])K[KM[e.key]]=1});addEventListener('keyup',e=>{if(KM[e.key])K[KM[e.key]]=0});
+load();requestAnimationFrame(loop);
+</script></body></html>
